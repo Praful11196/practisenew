@@ -1,0 +1,158 @@
+1)terraform installation by digital ocean
+2)sudo snap install aws-cli --classic
+aws configure
+it will ask for acess key then create IAM user
+in that search for administrator acess
+and then create acess key
+in region add region=ap-south-1
+
+3)vim main.tf 
+
+provider "aws" {
+  region = "ap-south-1"
+}
+
+# ─────────────────────────────────────────────
+# VPC
+# ─────────────────────────────────────────────
+resource "aws_vpc" "main_vpc_v2" {
+  cidr_block = "10.1.0.0/16"
+  tags = {
+    Name = "main-vpc-v2"
+  }
+}
+
+# ─────────────────────────────────────────────
+# Internet Gateway
+# ─────────────────────────────────────────────
+resource "aws_internet_gateway" "gw_v2" {
+  vpc_id = aws_vpc.main_vpc_v2.id
+  tags = {
+    Name = "main-gateway-v2"
+  }
+}
+
+# ─────────────────────────────────────────────
+# Public Subnets
+# ─────────────────────────────────────────────
+resource "aws_subnet" "public_subnet_1_v2" {
+  vpc_id                  = aws_vpc.main_vpc_v2.id
+  cidr_block              = "10.1.1.0/24"
+  availability_zone       = "ap-south-1a"
+  map_public_ip_on_launch = true
+  tags = {
+    Name = "public-subnet-1-v2"
+  }
+}
+
+resource "aws_subnet" "public_subnet_2_v2" {
+  vpc_id                  = aws_vpc.main_vpc_v2.id
+  cidr_block              = "10.1.2.0/24"
+  availability_zone       = "ap-south-1b"
+  map_public_ip_on_launch = true
+  tags = {
+    Name = "public-subnet-2-v2"
+  }
+}
+
+# ─────────────────────────────────────────────
+# Private Subnets
+# ─────────────────────────────────────────────
+resource "aws_subnet" "private_subnet_1_v2" {
+  vpc_id            = aws_vpc.main_vpc_v2.id
+  cidr_block        = "10.1.3.0/24"
+  availability_zone = "ap-south-1a"
+  tags = {
+    Name = "private-subnet-1-v2"
+  }
+}
+
+resource "aws_subnet" "private_subnet_2_v2" {
+  vpc_id            = aws_vpc.main_vpc_v2.id
+  cidr_block        = "10.1.4.0/24"
+  availability_zone = "ap-south-1b"
+  tags = {
+    Name = "private-subnet-2-v2"
+  }
+}
+
+# ─────────────────────────────────────────────
+# Route Table for Public Subnets
+# ─────────────────────────────────────────────
+resource "aws_route_table" "public_rt_v2" {
+  vpc_id = aws_vpc.main_vpc_v2.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.gw_v2.id
+  }
+
+  tags = {
+    Name = "public-rt-v2"
+  }
+}
+
+resource "aws_route_table_association" "public_assoc_1_v2" {
+  subnet_id      = aws_subnet.public_subnet_1_v2.id
+  route_table_id = aws_route_table.public_rt_v2.id
+}
+
+resource "aws_route_table_association" "public_assoc_2_v2" {
+  subnet_id      = aws_subnet.public_subnet_2_v2.id
+  route_table_id = aws_route_table.public_rt_v2.id
+}
+
+# ─────────────────────────────────────────────
+# Security Group - All Open (for testing only)
+# ─────────────────────────────────────────────
+resource "aws_security_group" "open_all_v2" {
+  name        = "open-all-v2"
+  description = "Allow all inbound and outbound traffic"
+  vpc_id      = aws_vpc.main_vpc_v2.id
+
+  ingress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "open-all-v2"
+  }
+}
+
+# ─────────────────────────────────────────────
+# EC2 Instance (t2.medium)
+# ─────────────────────────────────────────────
+resource "aws_instance" "ubuntu_instance_v2" {
+  ami                    = "ami-0f5ee92e2d63afc18" # Ubuntu 22.04 LTS in ap-south-1
+  instance_type          = "t2.medium"
+  subnet_id              = aws_subnet.public_subnet_1_v2.id
+  key_name               = "puppy" # Replace with your actual key pair name
+  vpc_security_group_ids = [aws_security_group.open_all_v2.id]
+
+  root_block_device {
+    volume_size = 20
+    volume_type = "gp2"
+  }
+
+  tags = {
+    Name = "ubuntu-t2medium-v2"
+  }
+}
+
+
+terraform init
+ terraform plan
+ terraform apply
+at the end of everything to delete all use terraform destroy
+
+after applying refresh aws account u will see one more instance name ubuntu

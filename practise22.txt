@@ -1,0 +1,166 @@
+1)jenkins part
+connect 2nd instance and perform all this in that server
+go to the below link for docker installation 
+https://docs.docker.com/engine/install/ubuntu/
+
+2)https://www.jenkins.io/doc/book/installing/linux/
+i)installationm of java line is important 
+then start jenkins
+sudo usermod -aG docker jenkins
+sudo systemctl restart jenkins
+*then go to Amazon SES
+*then in this go to SMTP settings
+*create SMTP credentials
+after this launch public ip adress and create jankins account(8080)
+use cat before for getting password
+*in jenkins setting go to system then go to system admin email adress change it to your own email adress then go to below serch for 
+SMTP server add here SMTP endpoint address and SMTP port 587
+then go to advanced in credentials add here SMTP credetials from aws account SMTP username
+only add username and paswd rest keep blank as it is and then add that and select USE TLS
+go to below and in email notification go to SMTP server add here from SMTP settings of aws SMTP endpoint and then go advanced then
+click on use SMTP Authentication thenm add SMTP username and password then click on use TLS and SMTP port will be 587 in 
+Reply to adress add your own email adress sawjipraful1@gmail.com and same in email recepient
+*click oon new item in jenkins 
+before this run this command 
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs
+in code change url your github repositery url projectpra name
+
+***below is pipleine code for jenkins ***
+pipeline {
+    agent any
+
+    stages {
+        stage('Checkout') {
+            steps {
+                git url: 'https://github.com/Praful11196/projectpra.git', branch: 'main'
+            }
+        }
+
+
+        stage('Build Docker Image') {
+            steps {
+                sh 'docker build -t app .'
+            }
+        }
+    }
+
+    post {
+        success {
+            mail to: 'sawjipraful1@gmail.com',
+                 subject: "✅ Jenkins Pipeline Success: i18next-tutorial-yt",
+                 body: "The Jenkins pipeline completed successfully. The application was built and Docker image 'app' was created."
+        }
+        failure {
+            mail to: 'sawjipraful1@gmail.com',
+                 subject: "❌ Jenkins Pipeline Failed: i18next-tutorial-yt",
+                 body: "The Jenkins pipeline failed. Please check the Jenkins console output for details."
+        }
+    }
+}
+
+*docker swarm init 
+then go to vim docker-stack.yml
+
+add below code 
+version: '3.8'
+
+services:
+  app:
+    image: app:latest
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+    ports:
+      - "5176:80"
+
+*docker stack deploy -c docker-stack.yml mystack
+then check http://13.201.47.20:5187/
+
+go to settings of jenkins then plugins then available plugins click on prometheus matrics then click install
+then go to 
+***https://prometheus.io/download/ this link and then search for node exporter and copy link and paste it in jenkins server
+terminal add before link wget (must use this )
+****step for node 
+*tar -xvf node_exporter-1.10.2.linux-amd64.tar.gz
+ rm node_exporter-1.10.2.linux-amd64.tar.gz
+cd node_exporter-1.10.2.linux-amd64/
+./node_exporter & (for server starting)
+port number 9100(use public ip of 2nd instance)
+http://13.201.47.20:9100/
+
+***launch one more instance for monitoring t2 medium***
+in prometheus site go to prometheus and click on link paste it in launched server 
+reapeat the same step as above for prometheus and balackbox in server 3 
+
+after that cd..
+then click on below link copy 3 line ccommands 
+https://grafana.com/grafana/download
+
+sudo apt-get install -y adduser libfontconfig1 musl
+wget https://dl.grafana.com/grafana-enterprise/release/12.3.1/grafana-enterprise_12.3.1_20271043721_linux_amd64.deb
+sudo dpkg -i grafana-enterprise_12.3.1_20271043721_linux_amd64.deb
+
+if errors occurs in this then try 
+sudo dpkg --remove grafana-enterprise
+sudo apt --fix-broken install
+
+sudo apt install -y software-properties-common wget
+wget -q -O - https://packages.grafana.com/gpg.key | sudo apt-key add -
+echo "deb https://packages.grafana.com/oss/deb stable main" | sudo tee /etc/apt/sources.list.d/grafana.list
+sudo apt update
+sudo apt install -y grafana
+sudo systemctl daemon-reload
+sudo systemctl start grafana-server
+sudo systemctl enable grafana-server
+
+systemctl status grafana-server
+
+cd prometheus-3.9.0-rc.0.linux-amd64/
+ls
+vim prometheus.yml
+
+- job_name: 'blackbox'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]  # Look for a HTTP 200 response.
+    static_configs:
+      - targets:
+        - http://prometheus.io    # Target to probe with http.
+        - http:jenkins application url  ***(2nd instance ip)port number 5176  # Target to probe with https.
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115 ****(here change monitoring instance ip adress) port nmber 9115
+- job_name: 'node_exporter'
+    static_configs:
+      - targets: ['13.201.167.137:9100']   ***(2nd instance ip)
+
+- job_name: 'jenkins'
+    metrics_path: '/prometheus'
+    static_configs:
+      - targets: ['13.201.167.137:8080']   ***(2nd instance ip)
+
+then run this command **   
+./prometheus &
+
+go to grafana site then in left corner connections 
+click on view configured
+then click on add data source 
+promentheus
+add / at the end in url (http://13.232.177.215:9090/)
+
+***then click on imort dashboard 
+then go to https://grafana.com/grafana/dashboards/19268-prometheus/ 
+copy id and paste it in grafana site 
+ then same for node exporter
+https://grafana.com/grafana/dashboards/1860-node-exporter-full/
+copy id and paste it in grafana site
+
+
+
+
